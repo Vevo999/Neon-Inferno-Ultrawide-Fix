@@ -5,7 +5,7 @@
 <p align="center"><b>English</b> · <a href="README.pt-BR.md">Português (Brasil)</a></p>
 
 <p align="center">
-  <a href="https://github.com/Vevo999/Neon-Inferno-Ultrawide-Fix/releases/latest/download/NeonInferno-Ultrawide.zip"><b>⬇ DOWNLOAD THE MOD (.zip)</b></a>
+  <a href="https://github.com/Vevo999/Neon-Inferno-Ultrawide-Fix/raw/main/download/NeonInferno-Ultrawide.zip"><b>⬇ DOWNLOAD THE MOD (.zip)</b></a>
 </p>
 
 Real ultrawide support for [Neon Inferno](https://store.steampowered.com/app/2957720/Neon_Inferno/) on PC. The game shows more of the stage on the sides, with no stretching, no cropping and no black bars.
@@ -25,7 +25,7 @@ Real ultrawide support for [Neon Inferno](https://store.steampowered.com/app/295
 ## Install
 
 1. Close the game.
-2. **[Download the zip](https://github.com/Vevo999/Neon-Inferno-Ultrawide-Fix/releases/latest/download/NeonInferno-Ultrawide.zip)**.
+2. **[Download the zip](https://github.com/Vevo999/Neon-Inferno-Ultrawide-Fix/raw/main/download/NeonInferno-Ultrawide.zip)**.
 3. In Steam, right-click **Neon Inferno** > **Manage** > **Browse local files**. This opens the game folder, wherever it is installed.
 4. Extract **everything** in the zip into that folder. No game file is replaced.
 5. Start the game from Steam. The first start takes a little longer.
