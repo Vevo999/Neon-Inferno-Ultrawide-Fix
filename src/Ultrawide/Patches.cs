@@ -62,6 +62,13 @@ namespace NeonInfernoUltrawide
             return false;
         }
 
+        /// "Far enough away to be removed" is measured from the edge of the frame. With a very wide frame that distance ended up behind the
+        /// level's last wall: a swordsman running away stopped at the wall, was never removed, and the lounge never went on. Keep the original distance.
+        [HarmonyPatch("IsOnscreen", typeof(GameObject), typeof(int), typeof(Camera)), HarmonyPrefix]
+        private static void Far(ref int fuzz) { if (fuzz >= 100 && View.Wide) fuzz = Mathf.Max(48, fuzz - Mathf.CeilToInt((Mathf.Max(View.LeftReach(), View.RightReach()) - View.BaseHalf) * 30f)); }
+        [HarmonyPatch("IsOnscreenXOnly", typeof(GameObject), typeof(int), typeof(Camera)), HarmonyPrefix]
+        private static void FarX(ref int fuzz) => Far(ref fuzz);
+
         [HarmonyPatch("ClampWithinScreenBounds"), HarmonyPrefix]
         private static bool Clamp(Vector3 input, float leeway, ref Vector3 __result)
         {
@@ -166,6 +173,50 @@ namespace NeonInfernoUltrawide
                 }
             }
             catch (System.Exception e) { View.Fail(e); }
+        }
+
+        // A gunman close to the last edge of a locked room backs away from the player through that edge, then waits "to be on screen" before
+        // he shoots: out of view, out of reach of the shots, alive for ever, and the room waits for his death. He backs into the room instead.
+        [HarmonyPatch(typeof(YakuzaGunman.Walking), "update"), HarmonyPrefix]
+        private static bool Inside(YakuzaGunman obj, ref int ___ctr, ref State.State<YakuzaGunman> __result)
+        {
+            if (!Plugin.CfgEnabled.Value) return true;
+            float side = obj.FacingRight ? 1f : -1f, gap = (View.LastView(side) - obj.x) * side;
+            if (gap > 0.6f || gap < -2f || !Seen(obj)) return true;
+            obj.hspeed = -0.75f * side; obj.anim.Play("WalkBackwards");
+            __result = ++___ctr == 60 ? new YakuzaGunman.AimAtPlayer() : null;
+            return false;
+        }
+
+        private static readonly Dictionary<int, int> lost = new Dictionary<int, int>();   // ticks out of view since last seen
+        private static bool Seen(StandardGameObject o) => lost.ContainsKey(o.GetInstanceID());
+        internal static void Forget() => lost.Clear();
+        private static int Lost(StandardGameObject o, int fuzz)
+        {
+            int id = o.GetInstanceID();
+            if (ObjectUtil.IsOnscreen(o, fuzz)) return lost[id] = 0;
+            return lost.TryGetValue(id, out var n) ? lost[id] = n + 1 : 0;      // never seen yet: he waits further ahead, leave him there
+        }
+
+        [HarmonyPatch(typeof(YakuzaGunman), "FixedUpdate"), HarmonyPostfix]
+        private static void Stuck(YakuzaGunman __instance, ref State.State<YakuzaGunman> ___state)
+        {
+            var g = __instance; if (!Plugin.CfgEnabled.Value || !GameSettings.UpdateFrame || ObjectUtil.IsDead(g)) return;
+            float over = Mathf.Max(g.x - View.LastView(1f), View.LastView(-1f) - g.x);
+            if (!Seen(g) && over > 0f && over < 1.2f && ___state is YakuzaGunman.AimAtPlayer) lost[g.GetInstanceID()] = -90;   // aims from just behind the last edge
+            if (Lost(g, -12) < 30) return;
+            if (!(___state is YakuzaGunman.AimAtPlayer) || g.IsStatic || g.IsHanging || g.IsCrouching || g.Rappelling) return;
+            if (g.x < View.LastView(1f) - 0.3f && g.x > View.LastView(-1f) + 0.3f) return;       // the camera can still go there
+            lost[g.GetInstanceID()] = 0;
+            ___state.exit(g); ___state = new YakuzaGunman.Walking(); ___state.enter(g);
+        }
+
+        // the first shot "as soon as possible" pins a background gunman to his place, also where the camera has left him behind
+        [HarmonyPatch(typeof(YakuzaGunmanBG), "FixedUpdate"), HarmonyPostfix]
+        private static void StuckBG(YakuzaGunmanBG __instance, State.State<YakuzaGunmanBG> ___state)
+        {
+            var g = __instance; if (!Plugin.CfgEnabled.Value || !g.FireAsap || !GameSettings.UpdateFrame || ObjectUtil.IsDead(g)) return;
+            if (Lost(g, -16) > 60 && ___state is YakuzaGunmanBG.Idle) g.FireAsap = false;
         }
 
         // janela: no modo janela o jogo so abria em 16:9; usa a proporcao do monitor

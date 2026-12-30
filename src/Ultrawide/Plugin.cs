@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace NeonInfernoUltrawide
 {
-    [BepInPlugin("community.neoninferno.ultrawide", "Neon Inferno Ultrawide", "1.4.0")]
+    [BepInPlugin("community.neoninferno.ultrawide", "Neon Inferno Ultrawide", "1.4.1")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -41,11 +41,50 @@ namespace NeonInfernoUltrawide
             RenderPipelineManager.beginContextRendering += (c, l) => { try { View.Begin(); } catch (Exception e) { View.Fail(e); } };
             RenderPipelineManager.endContextRendering += (c, l) => { try { View.End(); } catch (Exception e) { View.Fail(e); } };
             SceneManager.sceneLoaded += (s, m) => View.SceneLoaded(s);
-            Log.LogInfo("Neon Inferno Ultrawide 1.4.0 carregado / loaded");
+            Log.LogInfo("Neon Inferno Ultrawide 1.4.1 carregado / loaded");
+        }
+
+        private static bool alone;
+        /// Two ultrawide mods at once fight over the camera and the levels stop. Take the other one's changes to the game's code back.
+        private static void Others()
+        {
+            alone = true;
+            foreach (var p in BepInEx.Bootstrap.Chainloader.PluginInfos.Values)
+            {
+                string n = p.Metadata.Name.ToLowerInvariant().Replace("-", "").Replace(" ", "");
+                if (p.Metadata.GUID == "community.neoninferno.ultrawide" || !n.Contains("ultrawide") || p.Instance == null) continue;
+                other = p.Metadata.Name + " " + p.Metadata.Version;
+                var asm = p.Instance.GetType().Assembly; var h = new Harmony("community.neoninferno.ultrawide.others"); int k = 0;
+                foreach (var m in new List<System.Reflection.MethodBase>(Harmony.GetAllPatchedMethods()))
+                {
+                    var i = Harmony.GetPatchInfo(m); if (i == null) continue;
+                    foreach (var l in new[] { i.Prefixes, i.Postfixes, i.Transpilers, i.Finalizers })
+                        foreach (var q in l) if (q.PatchMethod?.DeclaringType?.Assembly == asm) { h.Unpatch(m, q.PatchMethod); k++; }
+                }
+                p.Instance.enabled = false; until = Time.realtimeSinceStartup + 25f;
+                Log.LogWarning("Outro mod de ultrawide encontrado e desligado; apague-o de BepInEx/plugins. / Another ultrawide mod found and turned off, please delete it: " + other + " (" + k + " patches)");
+            }
+        }
+        private static string other; private static float until;
+        private static Texture2D notice;
+        /// a picture, so that it does not depend on the fonts of the PC
+        private void OnGUI()
+        {
+            if (other == null || Time.realtimeSinceStartup > until || Event.current.type != EventType.Repaint) return;
+            if (notice == null)
+                using (var r = typeof(Plugin).Assembly.GetManifestResourceStream("aviso/dois-mods.png"))
+                {
+                    if (r == null) { other = null; return; }
+                    var m = new System.IO.MemoryStream(); r.CopyTo(m);
+                    notice = new Texture2D(2, 2); ImageConversion.LoadImage(notice, m.ToArray(), true); DontDestroyOnLoad(notice);
+                }
+            float w = Mathf.Min(Screen.width * 0.9f, Screen.height * 1.2f), h = w * notice.height / notice.width;
+            GUI.depth = -1000; GUI.DrawTexture(new Rect((Screen.width - w) / 2f, h * 0.3f, w, h), notice);
         }
 
         private void Update()
         {
+            if (!alone) try { Others(); } catch (Exception e) { alone = true; Log.LogError(e); }
             if (CfgToggle.Value != KeyCode.None && UnityInput.Current.GetKeyDown(CfgToggle.Value)) CfgEnabled.Value = !CfgEnabled.Value;
             View.Tick();
             SideFill.Tick();
@@ -120,7 +159,7 @@ namespace NeonInfernoUltrawide
             return Mathf.Clamp(w, BaseWidth, 1704);
         }
 
-        public static void SceneLoaded(Scene s) { hasArt = false; snap = true; Shift = 0f; Overlay.Clear(); Backdrops.Clear(); SideArt.Clear(); Rooms.Clear(); }
+        public static void SceneLoaded(Scene s) { hasArt = false; seenMin = float.MaxValue; seenMax = float.MinValue; snap = true; Shift = 0f; Overlay.Clear(); Backdrops.Clear(); SideArt.Clear(); Rooms.Clear(); PatchMisc.Forget(); }
 
         public static void Tick()
         {
@@ -143,6 +182,9 @@ namespace NeonInfernoUltrawide
             if (!Targets.TryGetValue(rt, out var o))
             {
                 o = new Vector2Int(rt.width, rt.height);
+                // another ultrawide mod got here first and widened the game's own target: it is still that target, and its lens has to be ours,
+                // or the camera itself becomes wide, stops short of the places where the levels wait for it and the game never goes on
+                if (o.y == 240 && o.x > BaseWidth) o.x = BaseWidth;
                 // only full-screen targets with the game's 424x240 shape
                 if (Mathf.Abs((float)o.x / o.y - 424f / 240f) > 0.01f) o = Vector2Int.zero;
                 Targets[rt] = o;
@@ -197,7 +239,8 @@ namespace NeonInfernoUltrawide
             c.projectionMatrix = Matrix4x4.Ortho(Shift - hw, Shift + hw, -s, s, c.nearClipPlane, c.farClipPlane);
         }
 
-        public static void AddArt(float a, float b) { if (!hasArt) return; if (a < artMin) artMin = a; if (b > artMax) artMax = b; }
+        private static float seenMin = float.MaxValue, seenMax = float.MinValue;  // art found before the camera limits of the scene were ready
+        public static void AddArt(float a, float b) { if (!hasArt) { seenMin = Mathf.Min(seenMin, a); seenMax = Mathf.Max(seenMax, b); return; } if (a < artMin) artMin = a; if (b > artMax) artMax = b; }
 
         private static void UpdateShift(Camera gc)
         {
@@ -208,11 +251,9 @@ namespace NeonInfernoUltrawide
             {
                 var v = b.Value;
                 // everything that was ever inside the camera limits of this scene has level art in it
-                if (!hasArt) { artMin = v.min.x; artMax = v.max.x; hasArt = true; }
+                if (!hasArt) { artMin = Mathf.Min(v.min.x, seenMin); artMax = Mathf.Max(v.max.x, seenMax); hasArt = true; }
                 else { artMin = Mathf.Min(artMin, v.min.x); artMax = Mathf.Max(artMax, v.max.x); }
-                float lo = artMin + Half, hi = artMax - Half;
-                float want = lo <= hi ? Mathf.Clamp(x, lo, hi) : (artMin + artMax) * 0.5f;
-                target = Mathf.Clamp(want - x, -Extra, Extra);
+                target = Offset(x);
             }
             float d = Mathf.Abs(target - Shift);
             // the lens follows its target exactly in normal play; it only eases when the limits jump
@@ -220,6 +261,25 @@ namespace NeonInfernoUltrawide
             else Shift = Mathf.MoveTowards(Shift, target, Mathf.Max(d * 4f, 1.5f) * Time.unscaledDeltaTime);
             Shift = Mathf.Round(Shift * 60f) / 60f;
             snap = false;
+        }
+
+        private static float Offset(float x)
+        {
+            float lo = artMin + Half, hi = artMax - Half;
+            float want = lo <= hi ? Mathf.Clamp(x, lo, hi) : (artMin + artMax) * 0.5f;
+            return Mathf.Clamp(want - x, -Extra, Extra);
+        }
+
+        /// the furthest x the player can ever bring into view on that side while the camera limits stay as they are now
+        public static float LastView(float side)
+        {
+            var f = Assets.Scripts.ObjectUtil.GetCameraFollowPoint(); var b = CameraBounds(); float x = CamX;
+            if (b.HasValue && f != null && f.Attached)
+            {
+                float end = side > 0f ? b.Value.max.x - BaseHalf : b.Value.min.x + BaseHalf;
+                x = side > 0f ? Mathf.Max(x, end) : Mathf.Min(x, end);
+            }
+            return x + (Wide && hasArt ? Offset(x) : 0f) + side * (Wide ? Half : BaseHalf);
         }
 
         public static Bounds? CameraBounds()

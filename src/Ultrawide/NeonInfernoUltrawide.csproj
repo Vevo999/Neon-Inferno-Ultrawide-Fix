@@ -7,7 +7,7 @@
     <NoWarn>CS0436;CS1701;MSB3277;CS0618</NoWarn>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AssemblyName>NeonInfernoUltrawide</AssemblyName>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <OutputPath>out/</OutputPath>
     <DebugType>none</DebugType>
     <Deterministic>true</Deterministic>
@@ -21,6 +21,7 @@
     <Reference Include="$(Managed)/Cinemachine.dll;$(Managed)/UniTask.dll;$(Managed)/com.retroware.*.dll;$(Managed)/Rewired_Core.dll" Private="false" />
     <Reference Include="$(Managed)/Assembly-CSharp.dll" Publicize="true" Private="false" />
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.2" PrivateAssets="all" />
+    <EmbeddedResource Include="aviso/*.png"><LogicalName>aviso/%(Filename)%(Extension)</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="art/*.*"><LogicalName>art/%(Filename)%(Extension)</LogicalName></EmbeddedResource>
   </ItemGroup>
 </Project>

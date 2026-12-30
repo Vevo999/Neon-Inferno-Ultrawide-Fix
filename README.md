@@ -5,7 +5,7 @@
 <p align="center"><b>English</b> · <a href="README.pt-BR.md">Português (Brasil)</a></p>
 
 <p align="center">
-  <a href="https://github.com/Vevo999/Neon-Inferno-Ultrawide-Fix/raw/main/download/NeonInferno-Ultrawide.zip"><b>⬇ DOWNLOAD THE MOD (.zip)</b></a><br>Version 1.5.0
+  <a href="https://github.com/Vevo999/Neon-Inferno-Ultrawide-Fix/raw/main/download/NeonInferno-Ultrawide.zip"><b>⬇ DOWNLOAD THE MOD (.zip)</b></a><br>Version 1.5.1
 </p>
 
 Real ultrawide support and unlocked FPS for [Neon Inferno](https://store.steampowered.com/app/2957720/Neon_Inferno/) on PC. The game shows more of the stage on the sides, with no stretching, no cropping and no black bars, and motion follows your monitor's refresh rate.
@@ -100,6 +100,7 @@ High FPS, `BepInEx\config\community.neoninferno.highfps.cfg`:
 ## Problems?
 
 - **Nothing changed:** check that `BepInEx\LogOutput.log` exists. If it doesn't, the files went to the wrong folder.
+- **The game stops in one place and never goes on:** use only one ultrawide mod. Two at the same time fight over the camera. Delete the other one from `BepInEx\plugins` (`NeonInfernoHighFPS.dll` can stay).
 - **The game was updated and something looks wrong:** the mod skips parts of the game it no longer recognizes. Turn it off with F10 or F9 and report it.
 - **Anything else:** [open an issue](https://github.com/Vevo999/Neon-Inferno-Ultrawide-Fix/issues), attach `BepInEx\LogOutput.log` and say which stage it was. The log can show your Windows user name if the game is inside your user folder, so check it before you post.
 
@@ -122,6 +123,7 @@ Each `.dll` is created in the `out` folder of its project.
 
 ## Versions
 
+- **1.5.1:** Ultrawide 1.4.1. Turns off another ultrawide mod if one is installed and says so on the screen. In the stage 4 restaurant, fixes enemies that could stay just off the screen and stop the stage. High FPS stays at 1.0.0.
 - **1.5.0:** adds High FPS 1.0.0. Ultrawide stays at 1.4.0.
 - **1.4.0:** first public version, ultrawide only.
 
